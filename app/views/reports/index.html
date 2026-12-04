@@ -56,7 +56,7 @@
             <div class="govuk-summary-card__content">
                 <div class="govuk-form-group">
                     <label id="filterTableLabel" for="filterTable" class="govuk-label govuk-!-font-weight-bold">Filter by name</label>
-                    <input type="text" id="filterTable" class="govuk-input" aria-describedby="filterTableLabel" onkeyup="applyFilters()" />
+                    <input type="text" id="filterTable" class="govuk-input" aria-describedby="filterTableLabel" />
                 </div>
                 <div class="govuk-form-group">
                     <fieldset class="govuk-fieldset">
@@ -155,28 +155,60 @@
 
                     </fieldset>
                 </div>
+
+                {% if years | length %}
+                <div class="govuk-form-group">
+                    <fieldset class="govuk-fieldset">
+                        <legend class="govuk-fieldset__legend  govuk-fieldset__legend--s">
+                            Year
+                        </legend>
+                        <div class="govuk-checkboxes govuk-checkboxes--small" data-module="govuk-checkboxes">
+                            {% for year in years %}
+                            <div class="govuk-checkboxes__item">
+                                <input class="govuk-checkboxes__input" id="filter_year-{{ year }}" name="filter_year"
+                                    type="checkbox" value="{{ year }}">
+                                <label class="govuk-label govuk-checkboxes__label" for="filter_year-{{ year }}">
+                                    {{ year }}
+                                </label>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </fieldset>
+                </div>
+                {% endif %}
             </div>
         </div>
     </div>
     <div class="govuk-grid-column-three-quarters">
-        <h2 id="count-of-items" class="govuk-heading-m govuk-!-margin-bottom-3" aria-live="polite">{{ assessments | length }}</h2>
+        <h2 id="count-of-items" class="govuk-heading-m govuk-!-margin-bottom-3" aria-live="polite">{{ assessments | length }} reports</h2>
         <hr class="govuk-section-break govuk-section-break--visible" aria-hidden=”true”>
        
-        <table class="govuk-table" id="assessorsTable">
+        <table class="govuk-table dfe-sortable-table" id="assessorsTable">
             <thead class="govuk-table__head">
                 <tr class="govuk-table__row">
-                    <th scope="col" class="govuk-table__header">Name</th>
-                    <th scope="col" class="govuk-table__header">Type</th>
-                    <th scope="col" class="govuk-table__header">Phase</th>
-                    <th scope="col" class="govuk-table__header">Assessment date</th>
-                    <th scope="col" class="govuk-table__header">Outcome</th>
+                    <th scope="col" class="govuk-table__header" aria-sort="none" data-sort-key="name">
+                        <button type="button">Name</button>
+                    </th>
+                    <th scope="col" class="govuk-table__header" aria-sort="none" data-sort-key="type">
+                        <button type="button">Type</button>
+                    </th>
+                    <th scope="col" class="govuk-table__header" aria-sort="none" data-sort-key="phase">
+                        <button type="button">Phase</button>
+                    </th>
+                    <th scope="col" class="govuk-table__header" aria-sort="descending" data-sort-key="date">
+                        <button type="button">Assessment date</button>
+                    </th>
+                    <th scope="col" class="govuk-table__header" aria-sort="none" data-sort-key="outcome">
+                        <button type="button">Outcome</button>
+                    </th>
                 </tr>
             </thead>
             <tbody class="govuk-table__body dfe-items-list">
                 {% for assessment in assessments %}
 
-                <tr class="govuk-table__row dfe-items-list--{{ assessment.Outcome | lower }}"  data-phase="{{ assessment.Phase }}" data-type="{{ assessment.Type }}" data-outcome="{{ assessment.Outcome }}" data-name="{{ assessment.Name | lower }}"
-                    data-outcome="{{assessment.Outcome}}">
+                <tr class="govuk-table__row dfe-items-list--{{ assessment.Outcome | lower }}" data-phase="{{ assessment.Phase }}" data-type="{{ assessment.Type }}" data-outcome="{{ assessment.Outcome }}" data-name="{{ assessment.Name | lower }}"
+                    data-year="{% if assessment.AssessmentDateTime %}{{ assessment.AssessmentDateTime | date('YYYY') }}{% endif %}"
+                    data-date="{% if assessment.AssessmentDateTime %}{{ assessment.AssessmentDateTime | date('x') }}{% endif %}">
                     <th scope="row" class="govuk-table__header">
                         <a href="/reports/report/{{assessment.AssessmentID}}"
                             class="govuk-link govuk-link--no-visited-state">{{assessment.Name}}</a>
@@ -203,53 +235,104 @@
 <script>
     document.addEventListener('DOMContentLoaded', function () {
         const filterInput = document.getElementById('filterTable');
-        filterInput.addEventListener('keyup', applyFilters); // Ensure this is binding correctly
-    
+        const table = document.getElementById('assessorsTable');
+        const tbody = table.querySelector('tbody');
+        const sortHeaders = table.querySelectorAll('thead th[data-sort-key]');
+        const sortAttributes = {
+            name: 'data-name',
+            type: 'data-type',
+            phase: 'data-phase',
+            date: 'data-date',
+            outcome: 'data-outcome'
+        };
+
+        filterInput.addEventListener('keyup', applyFilters);
+
         const filters = document.querySelectorAll('.govuk-checkboxes__input');
         filters.forEach(filter => filter.addEventListener('change', applyFilters));
-    
+
+        sortHeaders.forEach(header => {
+            header.querySelector('button').addEventListener('click', function () {
+                const current = header.getAttribute('aria-sort');
+                const next = current === 'ascending' ? 'descending' : 'ascending';
+
+                sortHeaders.forEach(other => {
+                    other.setAttribute('aria-sort', other === header ? next : 'none');
+                });
+
+                sortRows(header.getAttribute('data-sort-key'), next);
+            });
+        });
+
         function applyFilters() {
-            console.log('Filtering items...'); // Debug statement
             let nameFilter = filterInput.value.toLowerCase();
             let activePhases = getActiveFilters('filter_phase');
             let activeOutcomes = getActiveFilters('filter_outcome');
             let activeTypes = getActiveFilters('filter_type');
-            let rows = document.querySelectorAll('.dfe-items-list > tr');
-    
+            let activeYears = getActiveFilters('filter_year');
+            let rows = tbody.querySelectorAll('tr');
+
             let visibleCount = 0;
             rows.forEach(row => {
-                let name = row.getAttribute('data-name');
+                let name = row.getAttribute('data-name') || '';
                 let phase = row.getAttribute('data-phase');
                 let outcome = row.getAttribute('data-outcome');
                 let type = row.getAttribute('data-type');
+                let year = row.getAttribute('data-year') || '';
                 let isVisible = (name.includes(nameFilter) || nameFilter === '') &&
                                 (activePhases.includes(phase) || activePhases.length === 0) &&
                                 (activeOutcomes.includes(outcome) || activeOutcomes.length === 0) &&
-                                (activeTypes.includes(type) || activeTypes.length === 0);
-    
+                                (activeTypes.includes(type) || activeTypes.length === 0) &&
+                                (activeYears.includes(year) || activeYears.length === 0);
+
                 row.style.display = isVisible ? '' : 'none';
                 if (isVisible) visibleCount++;
             });
-    
+
             document.getElementById('noResultsMessage').style.display = visibleCount > 0 ? 'none' : '';
-
-            let table = document.getElementById('assessorsTable');
             table.style.display = visibleCount > 0 ? '' : 'none';
-
-
             updateItemCount(visibleCount);
         }
-    
+
+        function sortRows(column, direction) {
+            const attribute = sortAttributes[column];
+            const rows = Array.from(tbody.querySelectorAll('tr'));
+
+            rows.sort((a, b) => {
+                if (column === 'date') {
+                    return compareDates(a.getAttribute(attribute), b.getAttribute(attribute), direction);
+                }
+
+                const aValue = a.getAttribute(attribute) || '';
+                const bValue = b.getAttribute(attribute) || '';
+                const comparison = aValue.localeCompare(bValue, 'en', { sensitivity: 'base' });
+                return direction === 'ascending' ? comparison : -comparison;
+            });
+
+            rows.forEach(row => tbody.appendChild(row));
+        }
+
+        function compareDates(aValue, bValue, direction) {
+            const aMissing = !aValue;
+            const bMissing = !bValue;
+            if (aMissing && bMissing) return 0;
+            if (aMissing) return 1;
+            if (bMissing) return -1;
+
+            const difference = Number(aValue) - Number(bValue);
+            return direction === 'ascending' ? difference : -difference;
+        }
+
         function getActiveFilters(filterName) {
             return Array.from(document.querySelectorAll(`input[name="${filterName}"]:checked`)).map(el => el.value);
         }
-    
+
         function updateItemCount(count) {
             const countElement = document.getElementById('count-of-items');
-            countElement.textContent = count + ' reports';
+            countElement.textContent = count + (count === 1 ? ' report' : ' reports');
         }
-    
-        applyFilters(); // Apply filters on initial load to sync with current filter state
+
+        applyFilters();
     });
     </script>
     

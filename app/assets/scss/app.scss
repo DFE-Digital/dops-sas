@@ -2491,3 +2491,67 @@ ul.dfe-items-list>li>ul.meta>li>span {
   color: #282d30;
   background-color: #e5e6e7;
 }
+
+.dfe-sortable-table {
+  .govuk-table__head .govuk-table__header {
+    padding: 0;
+    vertical-align: bottom;
+  }
+
+  .govuk-table__header button {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    color: inherit;
+    cursor: pointer;
+    display: block;
+    font: inherit;
+    font-weight: inherit;
+    margin: 0;
+    padding: 10px 28px 10px 0;
+    position: relative;
+    text-align: left;
+    width: 100%;
+
+    &::before,
+    &::after {
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      content: "";
+      height: 0;
+      position: absolute;
+      right: 8px;
+      width: 0;
+    }
+
+    &::before {
+      border-bottom: 5px solid #b1b4b6;
+      top: 12px;
+    }
+
+    &::after {
+      border-top: 5px solid #b1b4b6;
+      bottom: 12px;
+    }
+
+    &:hover {
+      color: #1d70b8;
+    }
+
+    &:focus {
+      background-color: #fd0;
+      box-shadow: 0 -2px #fd0, 0 4px #0b0c0c;
+      color: #0b0c0c;
+      outline: 3px solid transparent;
+    }
+  }
+
+  .govuk-table__header[aria-sort="ascending"] button::before {
+    border-bottom-color: #0b0c0c;
+  }
+
+  .govuk-table__header[aria-sort="descending"] button::after {
+    border-top-color: #0b0c0c;
+  }
+}
