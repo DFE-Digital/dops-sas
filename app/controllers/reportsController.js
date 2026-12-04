@@ -16,8 +16,23 @@ exports.g_index = async function (req, res, next) {
 
     try {
         const assessments = await getRequestsByStatus('Published', req.session.data.User.Department);
-        return res.render('reports/index', {
+
+        // Default catalogue order is newest assessment date first. Reports with no date stay at the end.
+        assessments.sort((a, b) => {
+            const dateA = a.AssessmentDateTime ? new Date(a.AssessmentDateTime).getTime() : Number.NEGATIVE_INFINITY;
+            const dateB = b.AssessmentDateTime ? new Date(b.AssessmentDateTime).getTime() : Number.NEGATIVE_INFINITY;
+            return dateB - dateA;
+        });
+
+        const years = [...new Set(
             assessments
+                .filter((assessment) => assessment.AssessmentDateTime)
+                .map((assessment) => moment(assessment.AssessmentDateTime).year())
+        )].sort((a, b) => b - a);
+
+        return res.render('reports/index', {
+            assessments,
+            years
         })
     }
     catch (error) {
